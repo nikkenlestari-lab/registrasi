@@ -45,3 +45,13 @@ class Mahasiswa {
     );
   }
 }
+
+/// Mengubah [tanggal] menjadi teks berformat `hari/bulan/tahun`.
+///
+/// Mengembalikan `-` jika [tanggal] kosong. Dipakai bersama oleh form
+/// registrasi dan halaman daftar anggota agar format tanggalnya seragam.
+String formatTanggal(DateTime? tanggal) {
+  if (tanggal == null) return '-';
+
+  return '${tanggal.day}/${tanggal.month}/${tanggal.year}';
+}

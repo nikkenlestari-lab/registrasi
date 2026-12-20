@@ -1,6 +1,13 @@
 import 'package:flutter/material.dart';
+
 import 'anggota_page.dart';
 import 'mahasiswa.dart';
+
+/// Warna utama aplikasi, dipakai pada tema, form, dan tombol.
+const Color _warnaUtama = Color(0xFF1976D2);
+
+/// Jarak vertikal standar antar field pada form.
+const SizedBox _jarakField = SizedBox(height: 16);
 
 void main() {
   runApp(const MyApp());
@@ -16,9 +23,7 @@ class MyApp extends StatelessWidget {
       title: 'Form Registrasi',
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF1976D2),
-        ),
+        colorScheme: ColorScheme.fromSeed(seedColor: _warnaUtama),
       ),
       home: const FormRegistrasi(),
     );
@@ -40,6 +45,7 @@ class _FormRegistrasiState extends State<FormRegistrasi> {
   final namaController = TextEditingController();
   final emailController = TextEditingController();
   final noHpController = TextEditingController();
+  final tanggalLahirController = TextEditingController();
   final usernameController = TextEditingController();
   final passwordController = TextEditingController();
   final alamatController = TextEditingController();
@@ -62,6 +68,9 @@ class _FormRegistrasiState extends State<FormRegistrasi> {
           ? null
           : mahasiswa.jenisKelamin;
       tanggalLahir = mahasiswa.tanggalLahir;
+      if (tanggalLahir != null) {
+        tanggalLahirController.text = formatTanggal(tanggalLahir);
+      }
     }
   }
 
@@ -70,6 +79,7 @@ class _FormRegistrasiState extends State<FormRegistrasi> {
     namaController.dispose();
     emailController.dispose();
     noHpController.dispose();
+    tanggalLahirController.dispose();
     usernameController.dispose();
     passwordController.dispose();
     alamatController.dispose();
@@ -85,9 +95,7 @@ class _FormRegistrasiState extends State<FormRegistrasi> {
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: Color(0xFF1976D2),
-            ),
+            colorScheme: const ColorScheme.light(primary: _warnaUtama),
           ),
           child: child!,
         );
@@ -97,26 +105,49 @@ class _FormRegistrasiState extends State<FormRegistrasi> {
     if (tanggal != null) {
       setState(() {
         tanggalLahir = tanggal;
+        tanggalLahirController.text = formatTanggal(tanggal);
       });
     }
   }
 
+  /// Memvalidasi form, lalu mengirim data mahasiswa yang diisi.
+  ///
+  /// Tidak melakukan apa-apa jika form belum valid. Hasil pengiriman
+  /// bergantung pada mode form, lihat [_kirimHasil].
   void submitForm() {
-    if (!_formKey.currentState!.validate()) return;
+    final form = _formKey.currentState;
+    if (form == null || !form.validate()) return;
 
-    final mahasiswaLama = widget.mahasiswa;
-    final mahasiswa = Mahasiswa(
-      nama: namaController.text.trim().split(' ').first,
-      fullname: namaController.text.trim(),
+    final jenisTerpilih = jenisKelamin;
+    if (jenisTerpilih == null) return;
+
+    _kirimHasil(_buatMahasiswa(jenisTerpilih));
+  }
+
+  /// Membuat objek [Mahasiswa] dari isian form dengan spasi yang sudah dirapikan.
+  ///
+  /// Nama panggilan [Mahasiswa.nama] diambil dari kata pertama nama lengkap.
+  Mahasiswa _buatMahasiswa(String jenis) {
+    final namaLengkap = namaController.text.trim();
+
+    return Mahasiswa(
+      nama: namaLengkap.split(' ').first,
+      fullname: namaLengkap,
       email: emailController.text.trim(),
       noHp: noHpController.text.trim(),
-      jenisKelamin: jenisKelamin!,
+      jenisKelamin: jenis,
       tanggalLahir: tanggalLahir,
       username: usernameController.text.trim(),
       password: passwordController.text,
       alamat: alamatController.text.trim(),
     );
+  }
 
+  /// Mengirim [mahasiswa] sesuai mode form.
+  ///
+  /// Mode tambah mengganti halaman ini dengan [AnggotaPage]. Mode ubah
+  /// menutup halaman ini dan mengembalikan data ke pemanggil.
+  void _kirimHasil(Mahasiswa mahasiswa) {
     if (widget.mahasiswa == null) {
       Navigator.pushReplacement(
         context,
@@ -129,6 +160,71 @@ class _FormRegistrasiState extends State<FormRegistrasi> {
     }
   }
 
+  String? _validasiNama(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Nama wajib diisi';
+    }
+
+    if (value.trim().length < 3) {
+      return 'Nama minimal 3 karakter';
+    }
+
+    return null;
+  }
+
+  String? _validasiEmail(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Email wajib diisi';
+    }
+
+    final emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
+    if (!emailRegex.hasMatch(value.trim())) {
+      return 'Masukkan email yang valid';
+    }
+
+    return null;
+  }
+
+  String? _validasiNoHp(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Nomor HP wajib diisi';
+    }
+
+    final nomor = value.trim();
+
+    if (!RegExp(r'^[0-9]+$').hasMatch(nomor)) {
+      return 'Nomor HP hanya boleh berisi angka';
+    }
+
+    if (nomor.length < 10 || nomor.length > 13) {
+      return 'Nomor HP harus 10-13 digit';
+    }
+
+    return null;
+  }
+
+  String? _validasiPassword(String? value) {
+    if (value == null || value.isEmpty) {
+      return 'Password wajib diisi';
+    }
+
+    if (value.length < 6) {
+      return 'Password minimal 6 karakter';
+    }
+
+    return null;
+  }
+
+  /// Validator umum untuk field yang hanya wajib diisi.
+  String? _validasiWajib(String? value, String pesan) {
+    if (value == null || value.isEmpty) {
+      return pesan;
+    }
+
+    return null;
+  }
+
   InputDecoration inputStyle({
     required String label,
     required String hint,
@@ -137,77 +233,75 @@ class _FormRegistrasiState extends State<FormRegistrasi> {
     return InputDecoration(
       labelText: label,
       hintText: hint,
-      prefixIcon: Icon(
-        icon,
-        color: const Color(0xFF1976D2),
-      ),
+      prefixIcon: Icon(icon, color: _warnaUtama),
       filled: true,
       fillColor: const Color(0xFFF5F9FF),
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 18,
-        vertical: 16,
-      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
         borderSide: BorderSide.none,
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(
-          color: Color(0xFFD6E7F8),
-        ),
+        borderSide: const BorderSide(color: Color(0xFFD6E7F8)),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(
-          color: Color(0xFF1976D2),
-          width: 2,
-        ),
+        borderSide: const BorderSide(color: _warnaUtama, width: 2),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(
-          color: Colors.red,
-        ),
+        borderSide: const BorderSide(color: Colors.red),
       ),
       focusedErrorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(
-          color: Colors.red,
-          width: 2,
-        ),
+        borderSide: const BorderSide(color: Colors.red, width: 2),
       ),
+    );
+  }
+
+  /// Membangun satu [TextFormField] dengan gaya form ini.
+  Widget _buildTextField({
+    required TextEditingController controller,
+    required String label,
+    required String hint,
+    required IconData icon,
+    required String? Function(String?) validator,
+    TextInputType? keyboardType,
+    bool obscureText = false,
+    int maxLines = 1,
+  }) {
+    return TextFormField(
+      controller: controller,
+      keyboardType: keyboardType,
+      obscureText: obscureText,
+      maxLines: maxLines,
+      decoration: inputStyle(label: label, hint: hint, icon: icon),
+      validator: validator,
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final sedangMengubah = widget.mahasiswa != null;
+
     return Scaffold(
       backgroundColor: const Color(0xFFEAF4FF),
-
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1976D2),
+        backgroundColor: _warnaUtama,
         foregroundColor: Colors.white,
         elevation: 0,
         centerTitle: true,
         title: Text(
-          widget.mahasiswa == null ? 'Form Registrasi' : 'Edit Mahasiswa',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-          ),
+          sedangMengubah ? 'Edit Mahasiswa' : 'Form Registrasi',
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
-
       body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 35,
-          vertical: 25,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 35, vertical: 25),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: 350,
-            ),
+            constraints: const BoxConstraints(maxWidth: 350),
             child: Form(
               key: _formKey,
               child: Container(
@@ -226,110 +320,55 @@ class _FormRegistrasiState extends State<FormRegistrasi> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-
                     // JUDUL FORM
                     Text(
-                      widget.mahasiswa == null
-                          ? 'Data Registrasi'
-                          : 'Edit Data Mahasiswa',
-                      style: TextStyle(
+                      sedangMengubah
+                          ? 'Edit Data Mahasiswa'
+                          : 'Data Registrasi',
+                      style: const TextStyle(
                         fontSize: 21,
                         fontWeight: FontWeight.bold,
                         color: Color(0xFF12355B),
                       ),
                     ),
-
                     const SizedBox(height: 5),
-
                     const Text(
                       'Silakan lengkapi data berikut.',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.grey,
-                      ),
+                      style: TextStyle(fontSize: 13, color: Colors.grey),
                     ),
-
                     const SizedBox(height: 22),
 
                     // NAMA
-                    TextFormField(
+                    _buildTextField(
                       controller: namaController,
-                      decoration: inputStyle(
-                        label: 'Nama Lengkap',
-                        hint: 'Masukkan nama lengkap',
-                        icon: Icons.person_outline,
-                      ),
-                      validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'Nama wajib diisi';
-                      }
-
-                      if (value.trim().length < 3) {
-                        return 'Nama minimal 3 karakter';
-                      }
-
-                      return null;
-                    },
+                      label: 'Nama Lengkap',
+                      hint: 'Masukkan nama lengkap',
+                      icon: Icons.person_outline,
+                      validator: _validasiNama,
                     ),
-
-                    const SizedBox(height: 16),
+                    _jarakField,
 
                     // EMAIL
-                    TextFormField(
+                    _buildTextField(
                       controller: emailController,
                       keyboardType: TextInputType.emailAddress,
-                      decoration: inputStyle(
-                        label: 'Email',
-                        hint: 'Masukkan email',
-                        icon: Icons.email_outlined,
-                      ),
-                      validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'Email wajib diisi';
-                      }
-
-                      final email = value.trim();
-                      final emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
-
-                      if (!emailRegex.hasMatch(email)) {
-                        return 'Masukkan email yang valid';
-                      }
-
-                      return null;
-                    },
+                      label: 'Email',
+                      hint: 'Masukkan email',
+                      icon: Icons.email_outlined,
+                      validator: _validasiEmail,
                     ),
-
-                    const SizedBox(height: 16),
+                    _jarakField,
 
                     // NOMOR HP
-                    TextFormField(
+                    _buildTextField(
                       controller: noHpController,
                       keyboardType: TextInputType.phone,
-                      decoration: inputStyle(
-                        label: 'Nomor HP',
-                        hint: 'Masukkan nomor HP',
-                        icon: Icons.phone_outlined,
-                      ),
-                      validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'Nomor HP wajib diisi';
-                      }
-
-                      final nomor = value.trim();
-
-                      if (!RegExp(r'^[0-9]+$').hasMatch(nomor)) {
-                        return 'Nomor HP hanya boleh berisi angka';
-                      }
-
-                      if (nomor.length < 10 || nomor.length > 13) {
-                        return 'Nomor HP harus 10-13 digit';
-                      }
-
-                      return null;
-                    },
+                      label: 'Nomor HP',
+                      hint: 'Masukkan nomor HP',
+                      icon: Icons.phone_outlined,
+                      validator: _validasiNoHp,
                     ),
-
-                    const SizedBox(height: 16),
+                    _jarakField,
 
                     // JENIS KELAMIN
                     DropdownButtonFormField<String>(
@@ -362,92 +401,59 @@ class _FormRegistrasiState extends State<FormRegistrasi> {
                         return null;
                       },
                     ),
-
-                    const SizedBox(height: 16),
+                    _jarakField,
 
                     // TANGGAL LAHIR
                     TextFormField(
                       readOnly: true,
                       onTap: pilihTanggal,
+                      controller: tanggalLahirController,
                       decoration: inputStyle(
                         label: 'Tanggal Lahir',
                         hint: 'Pilih tanggal lahir',
                         icon: Icons.calendar_month_outlined,
                       ),
-                      controller: TextEditingController(
-                        text: tanggalLahir == null
-                            ? ''
-                            : '${tanggalLahir!.day}/${tanggalLahir!.month}/${tanggalLahir!.year}',
-                      ),
-                      validator: (value) {
+                      validator: (_) {
                         if (tanggalLahir == null) {
                           return 'Tanggal lahir wajib dipilih';
                         }
                         return null;
                       },
                     ),
-
-                    const SizedBox(height: 16),
+                    _jarakField,
 
                     // USERNAME
-                    TextFormField(
+                    _buildTextField(
                       controller: usernameController,
-                      decoration: inputStyle(
-                        label: 'Username',
-                        hint: 'Masukkan username',
-                        icon: Icons.account_circle_outlined,
-                      ),
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Username wajib diisi';
-                        }
-                        return null;
-                      },
+                      label: 'Username',
+                      hint: 'Masukkan username',
+                      icon: Icons.account_circle_outlined,
+                      validator: (value) =>
+                          _validasiWajib(value, 'Username wajib diisi'),
                     ),
-
-                    const SizedBox(height: 16),
+                    _jarakField,
 
                     // PASSWORD
-                    TextFormField(
+                    _buildTextField(
                       controller: passwordController,
                       obscureText: true,
-                      decoration: inputStyle(
-                        label: 'Password',
-                        hint: 'Masukkan password',
-                        icon: Icons.lock_outline,
-                      ),
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Password wajib diisi';
-                        }
-
-                        if (value.length < 6) {
-                          return 'Password minimal 6 karakter';
-                        }
-
-                        return null;
-                      },
+                      label: 'Password',
+                      hint: 'Masukkan password',
+                      icon: Icons.lock_outline,
+                      validator: _validasiPassword,
                     ),
-
-                    const SizedBox(height: 16),
+                    _jarakField,
 
                     // ALAMAT
-                    TextFormField(
+                    _buildTextField(
                       controller: alamatController,
                       maxLines: 3,
-                      decoration: inputStyle(
-                        label: 'Alamat',
-                        hint: 'Masukkan alamat lengkap',
-                        icon: Icons.location_on_outlined,
-                      ),
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Alamat wajib diisi';
-                        }
-                        return null;
-                      },
+                      label: 'Alamat',
+                      hint: 'Masukkan alamat lengkap',
+                      icon: Icons.location_on_outlined,
+                      validator: (value) =>
+                          _validasiWajib(value, 'Alamat wajib diisi'),
                     ),
-
                     const SizedBox(height: 25),
 
                     // TOMBOL SUBMIT
@@ -457,7 +463,7 @@ class _FormRegistrasiState extends State<FormRegistrasi> {
                       child: ElevatedButton(
                         onPressed: submitForm,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF1976D2),
+                          backgroundColor: _warnaUtama,
                           foregroundColor: Colors.white,
                           elevation: 3,
                           shape: RoundedRectangleBorder(

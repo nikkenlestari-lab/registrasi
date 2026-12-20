@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+
 import 'main.dart';
 import 'mahasiswa.dart';
+
+/// Aksi yang tersedia pada menu titik tiga di setiap kartu anggota.
+enum _AksiAnggota { ubah, hapus }
 
 class AnggotaPage extends StatefulWidget {
   final Mahasiswa? mahasiswaBaru;
@@ -13,12 +17,6 @@ class AnggotaPage extends StatefulWidget {
 
 class _AnggotaPageState extends State<AnggotaPage> {
   late final List<Mahasiswa> anggota;
-
-  String formatTanggalLahir(DateTime? tanggalLahir) {
-    if (tanggalLahir == null) return '-';
-
-    return '${tanggalLahir.day}/${tanggalLahir.month}/${tanggalLahir.year}';
-  }
 
   // DATA ANGGOTA KELOMPOK
   // Nanti data di bawah ini bisa kamu ganti
@@ -106,9 +104,7 @@ class _AnggotaPageState extends State<AnggotaPage> {
     final mahasiswaBaru = await Navigator.push<Mahasiswa>(
       context,
       MaterialPageRoute(
-        builder: (context) => FormRegistrasi(
-          mahasiswa: anggota[index],
-        ),
+        builder: (context) => FormRegistrasi(mahasiswa: anggota[index]),
       ),
     );
 
@@ -124,9 +120,7 @@ class _AnggotaPageState extends State<AnggotaPage> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Hapus mahasiswa?'),
-        content: Text(
-          'Data ${anggota[index].fullname} akan dihapus.',
-        ),
+        content: Text('Data ${anggota[index].fullname} akan dihapus.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -150,64 +144,63 @@ class _AnggotaPageState extends State<AnggotaPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('5 Sehat 6 Sekarat'),
-      ),
+      appBar: AppBar(title: const Text('Daftar Anggota')),
       body: SafeArea(
         child: ListView.builder(
           padding: const EdgeInsets.all(16),
           itemCount: anggota.length,
-          itemBuilder: (context, index) {
-            final mahasiswa = anggota[index];
+          itemBuilder: (context, index) => _buildKartuAnggota(index),
+        ),
+      ),
+    );
+  }
 
-            return Card(
-              margin: const EdgeInsets.only(bottom: 12),
-              child: ListTile(
-                leading: CircleAvatar(
-                  child: Text('${index + 1}'),
-                ),
-                title: Text(mahasiswa.fullname),
-                subtitle: Text(
-                  'Nama Lengkap: ${mahasiswa.fullname}\n'
-                  'Email: ${mahasiswa.email}\n'
-                  'Nomor HP: ${mahasiswa.noHp}\n'
-                  'Jenis Kelamin: ${mahasiswa.jenisKelamin}\n'
-                  'Tanggal Lahir: ${formatTanggalLahir(mahasiswa.tanggalLahir)}\n'
-                  'Username: ${mahasiswa.username}\n'
-                  'Password: ${mahasiswa.password}\n'
-                  'Alamat: ${mahasiswa.alamat}',
-                ),
-                isThreeLine: true,
-                trailing: PopupMenuButton<String>(
-                  onSelected: (value) {
-                    if (value == 'edit') {
-                      editMahasiswa(index);
-                    }
+  /// Membangun kartu ringkasan untuk anggota pada posisi [index].
+  ///
+  /// Password sengaja tidak ditampilkan agar kredensial tidak terlihat
+  /// di layar.
+  Widget _buildKartuAnggota(int index) {
+    final mahasiswa = anggota[index];
 
-                    if (value == 'delete') {
-                      hapusMahasiswa(index);
-                    }
-                  },
-                  itemBuilder: (context) => const [
-                    PopupMenuItem(
-                      value: 'edit',
-                      child: ListTile(
-                        leading: Icon(Icons.edit_outlined),
-                        title: Text('Ubah'),
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: 'delete',
-                      child: ListTile(
-                        leading: Icon(Icons.delete_outline),
-                        title: Text('Hapus'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: ListTile(
+        leading: CircleAvatar(child: Text('${index + 1}')),
+        title: Text(mahasiswa.fullname),
+        subtitle: Text(
+          'Email: ${mahasiswa.email}\n'
+          'Nomor HP: ${mahasiswa.noHp}\n'
+          'Jenis Kelamin: ${mahasiswa.jenisKelamin}\n'
+          'Tanggal Lahir: ${formatTanggal(mahasiswa.tanggalLahir)}\n'
+          'Username: ${mahasiswa.username}\n'
+          'Alamat: ${mahasiswa.alamat}',
+        ),
+        isThreeLine: true,
+        trailing: PopupMenuButton<_AksiAnggota>(
+          onSelected: (aksi) {
+            switch (aksi) {
+              case _AksiAnggota.ubah:
+                editMahasiswa(index);
+              case _AksiAnggota.hapus:
+                hapusMahasiswa(index);
+            }
           },
+          itemBuilder: (context) => const [
+            PopupMenuItem(
+              value: _AksiAnggota.ubah,
+              child: ListTile(
+                leading: Icon(Icons.edit_outlined),
+                title: Text('Ubah'),
+              ),
+            ),
+            PopupMenuItem(
+              value: _AksiAnggota.hapus,
+              child: ListTile(
+                leading: Icon(Icons.delete_outline),
+                title: Text('Hapus'),
+              ),
+            ),
+          ],
         ),
       ),
     );
